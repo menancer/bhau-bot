@@ -37,3 +37,26 @@ export function unavailableReason(post: PostStatusFields): string | null {
   if (post.locked) return 'locked';
   return null;
 }
+
+/** Comment authors that don't count as someone answering the post. */
+export const IGNORED_COMMENT_AUTHORS: readonly string[] = ['AutoModerator'];
+
+const IGNORED_AUTHORS = new Set(
+  IGNORED_COMMENT_AUTHORS.map((a) => a.toLowerCase())
+);
+
+/**
+ * True if anyone other than AutoModerator has commented. `totalComments` is
+ * the post's comment count (all levels); `topLevelAuthors` are the authors of
+ * its top-level comments. Replies to an AutoModerator comment still count.
+ */
+export function hasRealComments(
+  totalComments: number,
+  topLevelAuthors: readonly string[]
+): boolean {
+  const ignored = topLevelAuthors.filter((a) =>
+    IGNORED_AUTHORS.has(a.toLowerCase())
+  ).length;
+  const realTopLevel = topLevelAuthors.length - ignored;
+  return realTopLevel > 0 || totalComments - ignored > 0;
+}

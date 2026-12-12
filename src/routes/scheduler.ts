@@ -3,6 +3,7 @@ import { reddit, redis, scheduler as jobs } from '@devvit/web/server';
 import type { Post, TaskRequest, TaskResponse } from '@devvit/web/server';
 import type { T3 } from '@devvit/shared-types/tid.js';
 import { callAi } from '../core/ai';
+import { hasRealComments } from '../core/eligibility';
 import { ReplyStore } from '../core/replyStore';
 import { getReplyMode } from '../core/settings';
 import type { RecentPost } from '../core/similarPosts';
@@ -23,6 +24,7 @@ type CheckQuestionData = {
 
 const AI_TIMEOUT_MS = 45_000;
 const RECENT_POSTS_LIMIT = 100;
+const TOP_LEVEL_COMMENTS_CHECKED = 25;
 
 function toRecentPost(post: Post): RecentPost {
   return {
@@ -39,7 +41,8 @@ function toRecentPost(post: Post): RecentPost {
 
 export async function getPostState(postId: string): Promise<PostState> {
   const post = await reddit.getPostById(postId as T3);
-  const firstComments = await post.comments.get(1);
+  // Top-level comments, to discount AutoModerator's.
+  const topLevel = await post.comments.get(TOP_LEVEL_COMMENTS_CHECKED);
   return {
     ...toRecentPost(post),
     subredditName: post.subredditName,
@@ -47,7 +50,10 @@ export async function getPostState(postId: string): Promise<PostState> {
     locked: post.locked,
     removedByCategory: post.removedByCategory,
     authorName: post.authorName,
-    hasComments: post.numberOfComments > 0 || firstComments.length > 0,
+    hasComments: hasRealComments(
+      post.numberOfComments,
+      topLevel.map((comment) => comment.authorName)
+    ),
   };
 }
 

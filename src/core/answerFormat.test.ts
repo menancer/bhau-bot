@@ -7,7 +7,7 @@ import {
   finalizeAnswer,
   googleMapsUrl,
 } from './answerFormat.ts';
-import { isExcludedFlair } from './eligibility.ts';
+import { hasRealComments, isExcludedFlair } from './eligibility.ts';
 import { selectSimilarCandidates, type RecentPost } from './similarPosts.ts';
 import { parseBhauBotResult } from './aiResult.ts';
 
@@ -118,4 +118,12 @@ void test('parses isRideDestination, defaulting to false', () => {
     true
   );
   assert.equal(parseBhauBotResult(`{${base}}`)?.isRideDestination, false);
+});
+
+void test('AutoModerator comments do not count as answers', () => {
+  assert.equal(hasRealComments(0, []), false);
+  assert.equal(hasRealComments(1, ['AutoModerator']), false);
+  assert.equal(hasRealComments(2, ['AutoModerator']), true); // someone replied to AutoMod
+  assert.equal(hasRealComments(2, ['AutoModerator', 'rider1']), true);
+  assert.equal(hasRealComments(1, ['rider1']), true);
 });

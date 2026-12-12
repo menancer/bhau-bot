@@ -20,6 +20,8 @@ To decide whether a post is a genuine question and to write an answer, the app s
 - **Google Gemini API** (default) — [Google's terms](https://ai.google.dev/gemini-api/terms), or
 - **OpenAI API** — [OpenAI's policies](https://openai.com/policies).
 
+When the free tier of the Gemini API is used, Google may use submitted content to improve its products, as described in Google's terms above.
+
 Usernames and account IDs are **not** sent. Nothing else is shared, sold or licensed to anyone. bhau-bot does not use Reddit data to train, fine-tune or build any AI model.
 
 ## What is stored

@@ -12,26 +12,36 @@ type GeminiBody = {
   error?: { message?: string } | null;
 };
 
-/** Calls Gemini generateContent (low thinking) and returns the output text. */
+type ThinkingLevel = 'minimal' | 'low';
+
+/** Least thinking first; models reject levels they don't support. */
+const THINKING_LEVELS: readonly (ThinkingLevel | null)[] = [
+  'minimal',
+  'low',
+  null,
+];
+
+/** Calls Gemini generateContent with as little thinking as the model allows. */
 export async function callGemini(request: AiRequest): Promise<string> {
-  try {
-    return await callGeminiOnce(request, true);
-  } catch (error) {
-    // Some models reject thinkingLevel; fall back to their default thinking.
-    if (
-      error instanceof AiError &&
-      error.status === 400 &&
-      /thinking/i.test(error.message)
-    ) {
-      return callGeminiOnce(request, false);
+  let lastError: unknown;
+  for (const level of THINKING_LEVELS) {
+    try {
+      return await callGeminiOnce(request, level);
+    } catch (error) {
+      const unsupportedLevel =
+        error instanceof AiError &&
+        error.status === 400 &&
+        /thinking/i.test(error.message);
+      if (!unsupportedLevel) throw error;
+      lastError = error;
     }
-    throw error;
   }
+  throw lastError;
 }
 
 async function callGeminiOnce(
   request: AiRequest,
-  lowThinking: boolean
+  thinkingLevel: ThinkingLevel | null
 ): Promise<string> {
   const controller = new AbortController();
   const timeoutMs = request.timeoutMs ?? DEFAULT_TIMEOUT_MS;
@@ -56,8 +66,8 @@ async function callGeminiOnce(
           ...(request.jsonOutput
             ? { responseMimeType: 'application/json' }
             : {}),
-          // Low thinking keeps calls well inside Devvit's HTTP deadline.
-          ...(lowThinking ? { thinkingConfig: { thinkingLevel: 'low' } } : {}),
+          // Minimal thinking keeps calls well inside Devvit's HTTP deadline.
+          ...(thinkingLevel ? { thinkingConfig: { thinkingLevel } } : {}),
         },
       }),
       signal: controller.signal,

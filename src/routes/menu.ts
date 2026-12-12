@@ -80,7 +80,7 @@ menu.post('/test-ai', async (c) => {
         'You are a connectivity check. Reply with the JSON object {"ok": true} only.',
       input: 'Return the JSON now.',
       jsonOutput: true,
-      timeoutMs: 20_000,
+      timeoutMs: 28_000,
     });
     let ok = false;
     try {

@@ -8,6 +8,8 @@ export type BhauBotResult = {
   locationQuery: string | null;
   /** Question about a weekend/riding destination or route. */
   isRideDestination: boolean;
+  /** Every existing comment only repeats the post's question (no answers). */
+  commentsOnlyRepeatQuestion: boolean;
 };
 
 /** Models sometimes wrap JSON in ```json fences despite instructions. */
@@ -48,6 +50,7 @@ export function parseBhauBotResult(text: string): BhauBotResult | null {
     answer: o.answer,
     locationQuery,
     isRideDestination: o.isRideDestination === true,
+    commentsOnlyRepeatQuestion: o.commentsOnlyRepeatQuestion === true,
   };
 }
 

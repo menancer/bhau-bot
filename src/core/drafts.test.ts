@@ -19,6 +19,8 @@ const post = (over: Partial<PostState> = {}): PostState => ({
   flairText: '',
   createdAt: new Date(0),
   hasComments: true,
+  commentCount: 1,
+  reviewableComments: null,
   removed: false,
   spam: false,
   locked: false,

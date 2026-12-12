@@ -24,6 +24,8 @@ const basePost = (over: Partial<PostState> = {}): PostState => ({
   flairText: 'Question',
   createdAt: CREATED,
   hasComments: false,
+  commentCount: 0,
+  reviewableComments: null,
   removed: false,
   spam: false,
   locked: false,
@@ -254,4 +256,57 @@ void test('AI failure then success on a later attempt drafts normally', async ()
   assert.equal((await processPost('t3_abc', h.deps)).action, 'error');
   h.deps.generate = async () => goodAi;
   assert.equal((await processPost('t3_abc', h.deps)).action, 'drafted');
+});
+
+const echoPost = (count = 2) =>
+  basePost({
+    hasComments: true,
+    commentCount: count,
+    reviewableComments: ['Same question, anyone?', 'following'].slice(0, count),
+  });
+const echoAi = (repeat: boolean) =>
+  JSON.stringify({
+    eligible: true,
+    confidence: 0.9,
+    reason: 'q',
+    answer: '- **Chandni Chowk**',
+    locationQuery: null,
+    commentsOnlyRepeatQuestion: repeat,
+  });
+
+void test('echo exception: replies when every comment repeats the question', async () => {
+  const h = harness({ post: echoPost(), ai: echoAi(true), mode: 'automatic' });
+  const out = await processPost('t3_abc', h.deps);
+  assert.equal(out.action, 'replied');
+  assert.match(h.aiInputs[0] ?? '', /EXISTING COMMENTS[\s\S]*following/);
+});
+
+void test('echo exception: skips when a comment does more than repeat', async () => {
+  const h = harness({ post: echoPost(), ai: echoAi(false), mode: 'automatic' });
+  assert.equal((await processPost('t3_abc', h.deps)).action, 'skipped');
+  assert.equal(h.comments.length, 0);
+});
+
+void test('echo exception: skips if comments changed during the AI call', async () => {
+  const h = harness({
+    post: echoPost(1),
+    recheckPost: echoPost(2),
+    ai: echoAi(true),
+    mode: 'automatic',
+  });
+  const out = await processPost('t3_abc', h.deps);
+  assert.equal(out.action, 'skipped');
+  assert.match(out.reason, /new comments/);
+});
+
+void test('comments that cannot be reviewed still block without an AI call', async () => {
+  const h = harness({
+    post: basePost({
+      hasComments: true,
+      commentCount: 30,
+      reviewableComments: null,
+    }),
+  });
+  assert.equal((await processPost('t3_abc', h.deps)).action, 'skipped');
+  assert.equal(h.aiInputs.length, 0);
 });

@@ -23,8 +23,15 @@ export type PostState = PostStatusFields & {
   permalink: string;
   flairText: string;
   createdAt: Date;
-  /** True if the post has any comment at all. */
+  /** True if anyone other than AutoModerator has commented. */
   hasComments: boolean;
+  /** Comments not counting AutoModerator's (all levels). */
+  commentCount: number;
+  /**
+   * Bodies of those comments when they are all top-level and few enough for
+   * the AI to review; null when they can't be reviewed.
+   */
+  reviewableComments: string[] | null;
 };
 
 /** Everything the workflow touches outside itself, so it can be unit-tested. */
@@ -57,7 +64,9 @@ function blockReason(post: PostState): string | null {
   if (unavailable) return unavailable;
   if (isExcludedFlair(post.flairText))
     return `excluded flair "${post.flairText}"`;
-  if (post.hasComments) return 'already has comments';
+  // Comments only block if the AI can't review them for the echo exception.
+  if (post.hasComments && post.reviewableComments === null)
+    return 'already has comments';
   return null;
 }
 
@@ -117,7 +126,11 @@ export async function processPost(
     try {
       raw = await deps.generate(
         BHAU_BOT_SYSTEM_PROMPT,
-        buildAiInput(post, similar)
+        buildAiInput(
+          post,
+          similar,
+          post.hasComments ? (post.reviewableComments ?? []) : []
+        )
       );
     } catch (error) {
       // Not recorded: lock expires, so a manual re-run is possible later.
@@ -133,6 +146,13 @@ export async function processPost(
     if (!isAnswerable(result)) {
       return await skip(
         `not answerable (eligible=${result.eligible}, confidence=${result.confidence}): ${result.reason}`,
+        result.confidence
+      );
+    }
+
+    if (post.hasComments && !result.commentsOnlyRepeatQuestion) {
+      return await skip(
+        'existing comments do more than repeat the question',
         result.confidence
       );
     }
@@ -153,6 +173,9 @@ export async function processPost(
     const blockedNow = blockReason(fresh);
     if (blockedNow)
       return await skip(`on recheck: ${blockedNow}`, result.confidence);
+    if (fresh.commentCount !== post.commentCount) {
+      return await skip('on recheck: new comments arrived', result.confidence);
+    }
 
     const mode = await deps.getReplyMode();
     const at = deps.now().toISOString();

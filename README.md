@@ -8,7 +8,7 @@ bhau-bot is a moderator tool for **r/Punebikers**, a motorcycle riding community
 2. At that check it skips the post if it:
    - has been removed, deleted, spam-filtered or locked,
    - has an excluded flair (for example Buy/Sell/Rent, ride recaps, Looking for riders, Mod Post, NSFW), or
-   - already has any comment.
+   - already has comments (AutoModerator's don't count). Exception: if every comment just asks the same question and none answers it, the bot still replies.
 3. Otherwise it sends the post's title, body and flair, plus the titles of posts from the previous 12 hours, to an AI model (Google Gemini by default, OpenAI optional). The AI decides whether the post is a genuine question. If it is not, or the AI is less than 80% confident, the post is skipped.
 4. For a genuine question it writes a short, practical answer focused on Pune and Indian riding conditions. Where useful it links a similar recent post, a Google Maps search, or the community's routes list. Every answer ends with a note that it was written by an AI assistant.
 5. It checks the post once more (still no comments, not removed or locked), then:

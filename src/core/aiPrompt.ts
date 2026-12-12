@@ -71,7 +71,8 @@ Return valid JSON only, with these fields:
   "reason": "Brief explanation of the eligibility decision",
   "answer": "The complete Reddit-ready Markdown response",
   "locationQuery": null,
-  "isRideDestination": false
+  "isRideDestination": false,
+  "commentsOnlyRepeatQuestion": false
 }
 
 For an ineligible or uncertain post:
@@ -79,6 +80,8 @@ For an ineligible or uncertain post:
 - Set answer to an empty string.
 - Explain the reason briefly.
 - Never generate a fallback response.
+
+If existing comments are supplied, set commentsOnlyRepeatQuestion to true only when every one of them merely repeats the post's question or asks for the same information (e.g. "same question", "following", "did you find out?") and none answers it. If any comment answers, suggests or adds useful information, set it to false. With no comments, set it to false.
 
 Set isRideDestination to true when the post asks for weekend, ride, trip or route destination suggestions around Pune (the app then adds a link to the community routes list; do not add that link yourself). Otherwise false.
 

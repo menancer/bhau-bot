@@ -3,7 +3,10 @@ import { reddit, redis, scheduler as jobs } from '@devvit/web/server';
 import type { Post, TaskRequest, TaskResponse } from '@devvit/web/server';
 import type { T3 } from '@devvit/shared-types/tid.js';
 import { callAi } from '../core/ai';
-import { hasRealComments } from '../core/eligibility';
+import {
+  isIgnoredCommentAuthor,
+  MAX_REVIEWABLE_COMMENTS,
+} from '../core/eligibility';
 import { ReplyStore } from '../core/replyStore';
 import { getReplyMode } from '../core/settings';
 import type { RecentPost } from '../core/similarPosts';
@@ -41,8 +44,19 @@ function toRecentPost(post: Post): RecentPost {
 
 export async function getPostState(postId: string): Promise<PostState> {
   const post = await reddit.getPostById(postId as T3);
-  // Top-level comments, to discount AutoModerator's.
+  // Top-level comments, to discount AutoModerator's and review echo comments.
   const topLevel = await post.comments.get(TOP_LEVEL_COMMENTS_CHECKED);
+  const realTopLevel = topLevel.filter(
+    (c) => !isIgnoredCommentAuthor(c.authorName)
+  );
+  const ignored = topLevel.length - realTopLevel.length;
+  const commentCount = Math.max(
+    post.numberOfComments - ignored,
+    realTopLevel.length
+  );
+  const reviewable =
+    commentCount === realTopLevel.length &&
+    realTopLevel.length <= MAX_REVIEWABLE_COMMENTS;
   return {
     ...toRecentPost(post),
     subredditName: post.subredditName,
@@ -50,10 +64,9 @@ export async function getPostState(postId: string): Promise<PostState> {
     locked: post.locked,
     removedByCategory: post.removedByCategory,
     authorName: post.authorName,
-    hasComments: hasRealComments(
-      post.numberOfComments,
-      topLevel.map((comment) => comment.authorName)
-    ),
+    hasComments: commentCount > 0,
+    commentCount,
+    reviewableComments: reviewable ? realTopLevel.map((c) => c.body) : null,
   };
 }
 

@@ -9,7 +9,8 @@ updates:
       timezone: "America/New_York"
     open-pull-requests-limit: 10 # Optional: prevents PR spam by limiting active updates
     ignore:
-      - dependency-name: "@types/node"
+      # Major upgrades (e.g. TypeScript 7) need manual testing with Devvit.
+      - dependency-name: "*"
         update-types: ["version-update:semver-major"]
     cooldown:
       exclude:

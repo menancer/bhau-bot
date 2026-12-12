@@ -1,0 +1,147 @@
+{
+  "$schema": "https://developers.reddit.com/schema/config-file.v1.json",
+  "name": "bhau-bot",
+  "server": {
+    "dir": "dist/server",
+    "entry": "index.cjs"
+  },
+  "menu": {
+    "items": [
+      {
+        "label": "Mop comments",
+        "description": "Remove this comment and all child comments. This might take a few seconds to run.",
+        "location": "comment",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/mop-comment"
+      },
+      {
+        "label": "Mop post comments",
+        "description": "Remove all comments of this post. This might take a few seconds to run.",
+        "location": "post",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/mop-post"
+      },
+      {
+        "label": "bhau-bot: test AI connection",
+        "description": "Checks the bot's settings and makes a small AI call. Does not post anything.",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/test-ai"
+      },
+      {
+        "label": "bhau-bot: check this post now",
+        "description": "Runs the bot's check on this post immediately. In test mode it only saves a draft.",
+        "location": "post",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/check-now"
+      },
+      {
+        "label": "bhau-bot: view recent drafts",
+        "description": "Shows the newest answers bhau-bot drafted in test mode.",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/view-drafts"
+      },
+      {
+        "label": "bhau-bot: view draft for this post",
+        "description": "Shows bhau-bot's draft for this post, with an option to post it.",
+        "location": "post",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/view-post-draft"
+      }
+    ]
+  },
+  "forms": {
+    "mopComment": "/internal/form/mop-comment-submit",
+    "mopPost": "/internal/form/mop-post-submit",
+    "draftsList": "/internal/form/drafts-list-submit",
+    "postDraft": "/internal/form/post-draft-submit"
+  },
+  "triggers": {
+    "onAppInstall": "/internal/triggers/on-app-install",
+    "onPostSubmit": "/internal/triggers/on-post-submit",
+    "onPostDelete": "/internal/triggers/on-post-delete"
+  },
+  "scheduler": {
+    "tasks": {
+      "check-question-post": {
+        "endpoint": "/internal/scheduler/check-question"
+      }
+    }
+  },
+  "settings": {
+    "global": {
+      "aiProvider": {
+        "type": "select",
+        "label": "AI provider",
+        "helpText": "Which AI service bhau-bot uses.",
+        "options": [
+          {
+            "label": "Google Gemini",
+            "value": "gemini"
+          },
+          {
+            "label": "OpenAI",
+            "value": "openai"
+          }
+        ],
+        "defaultValue": "gemini"
+      },
+      "geminiApiKey": {
+        "type": "string",
+        "label": "Gemini API Key",
+        "isSecret": true
+      },
+      "geminiModel": {
+        "type": "string",
+        "label": "Gemini model",
+        "helpText": "Model ID for the Gemini API.",
+        "defaultValue": "gemini-flash-latest"
+      },
+      "openaiApiKey": {
+        "type": "string",
+        "label": "OpenAI API Key",
+        "isSecret": true
+      },
+      "openaiModel": {
+        "type": "string",
+        "label": "OpenAI model",
+        "helpText": "Model ID for the OpenAI Responses API.",
+        "defaultValue": "gpt-5.4-mini"
+      }
+    },
+    "subreddit": {
+      "replyMode": {
+        "type": "select",
+        "label": "Bhau-bot reply mode",
+        "helpText": "Test mode prepares drafts only. Switch to automatic only after testing.",
+        "options": [
+          {
+            "label": "Test only — prepare drafts, do not comment",
+            "value": "test"
+          },
+          {
+            "label": "Automatic replies",
+            "value": "automatic"
+          }
+        ],
+        "defaultValue": "test"
+      }
+    }
+  },
+  "scripts": {
+    "build": "vite build",
+    "dev": "vite build --watch"
+  },
+  "permissions": {
+    "reddit": true,
+    "redis": true,
+    "http": {
+      "enable": true,
+      "domains": ["api.openai.com", "generativelanguage.googleapis.com"]
+    }
+  },
+  "dev": {
+    "subreddit": "bhau_bot_dev"
+  }
+}

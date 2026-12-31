@@ -107,3 +107,34 @@ void test('forgetPost removes draft, record and index entry', async () => {
   assert.equal(await store.getRecord('t3_d'), null);
   assert.deepEqual(await store.listRecentDrafts(5), []);
 });
+
+void test('reopenAfterApproval only reopens unhandled or removed-skipped posts', async () => {
+  const { store } = setup();
+  assert.equal(await store.reopenAfterApproval('t3_new'), true);
+
+  await store.setRecord('t3_f', {
+    status: 'skipped',
+    reason: 'removed',
+    at: '',
+  });
+  assert.equal(await store.reopenAfterApproval('t3_f'), true);
+  assert.equal(await store.getRecord('t3_f'), null);
+
+  await store.setRecord('t3_r', {
+    status: 'skipped',
+    reason: 'on recheck: removed (automod_filtered)',
+    at: '',
+  });
+  assert.equal(await store.reopenAfterApproval('t3_r'), true);
+
+  for (const [id, status, reason] of [
+    ['t3_a', 'replied', ''],
+    ['t3_b', 'drafted', ''],
+    ['t3_c', 'post_failed', ''],
+    ['t3_e', 'skipped', 'already has comments'],
+  ] as const) {
+    await store.setRecord(id, { status, reason, at: '' });
+    assert.equal(await store.reopenAfterApproval(id), false);
+    assert.notEqual(await store.getRecord(id), null);
+  }
+});

@@ -104,6 +104,26 @@ export class ReplyStore {
     });
   }
 
+  /**
+   * Called when a mod approves a post. Returns true if the post should be
+   * (re)checked: it was never handled, or it was only skipped because it was
+   * removed/filtered at the time. That skip record is cleared so the check can
+   * run. Posts already replied to, drafted or skipped for other reasons stay
+   * as they are, so the bot never answers twice.
+   */
+  async reopenAfterApproval(postId: string): Promise<boolean> {
+    const record = await this.getRecord(postId);
+    if (!record) return true;
+    if (
+      record.status === 'skipped' &&
+      /^(on recheck: )?removed/.test(record.reason)
+    ) {
+      await this.kv.del(keys.record(postId));
+      return true;
+    }
+    return false;
+  }
+
   /** Devvit rules: remove everything stored about a deleted post. */
   async forgetPost(postId: string): Promise<void> {
     await this.kv.del(

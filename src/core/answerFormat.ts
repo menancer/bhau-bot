@@ -17,12 +17,35 @@ export function googleMapsUrl(query: string): string {
     .replace(/\)/g, '%29')}`;
 }
 
-function hasDisclaimer(answer: string): boolean {
-  const tail = answer.slice(-400);
-  return /\bAI\b/.test(tail) && /bhau-bot/i.test(tail);
+const MAX_SIGNATURE_CHARS = 250;
+
+/** True for a line that is only a bot signature, e.g. "- bhau-bot (AI assistant)". */
+function isSignatureLine(line: string): boolean {
+  const text = line.replace(/^[\s>*_~^•–—-]+/, '');
+  return (
+    text.length <= MAX_SIGNATURE_CHARS &&
+    /\bbhau-bot\b/i.test(text) &&
+    /^(bhau-bot|i['’]m|i am|this (answer|reply|response|comment)|(answered|generated|written|posted) by|by)\b/i.test(
+      text
+    )
+  );
 }
 
-/** Adds a Maps link (if the model gave a place but no link) and the AI disclaimer. */
+/**
+ * Removes a signature the model wrote at the end, with any "---" above it.
+ * Models often write "- bhau-bot", which Reddit renders as a list item.
+ */
+function stripSignature(answer: string): string {
+  const lines = answer.trim().split('\n');
+  if (!isSignatureLine(lines.at(-1) ?? '')) return answer.trim();
+  return lines
+    .slice(0, -1)
+    .join('\n')
+    .trimEnd()
+    .replace(/\n\s*-{3,}$/, '')
+    .trimEnd();
+}
+
 /** Community route list shown for riding-destination questions. */
 export const ROUTES_POST_URL =
   'https://www.reddit.com/r/punebikers/comments/135iktv/motorcycling_routes_around_pune_know_a_route/';
@@ -33,46 +56,26 @@ export type FinalizeOptions = {
 };
 
 /**
- * Inserts `extra` before a trailing "---" disclaimer block written by the
- * model, or at the end if there is none.
- */
-function insertBeforeDisclaimer(text: string, extra: string): string {
-  const sep = text.lastIndexOf('\n---');
-  if (sep !== -1 && text.length - sep <= 400) {
-    return `${text.slice(0, sep).trimEnd()}\n\n${extra}${text.slice(sep)}`;
-  }
-  return `${text}\n\n${extra}`;
-}
-
-/**
  * Adds a Maps link (if the model gave a place but no link), the community
- * routes post for riding-destination questions, and the AI disclaimer.
+ * routes post for riding-destination questions, and the AI disclaimer. The
+ * disclaimer always replaces any signature already in the text.
  */
 export function finalizeAnswer(
   answer: string,
   options: FinalizeOptions = {}
 ): string {
-  let text = answer.trim();
+  let text = stripSignature(answer);
   const { locationQuery, isRideDestination } = options;
   if (
     locationQuery &&
     !/google\.[a-z.]+\/maps|maps\.app\.goo\.gl/i.test(text)
   ) {
-    text = insertBeforeDisclaimer(
-      text,
-      `**Map:** [${locationQuery.replace(/[[\]]/g, '')}](${googleMapsUrl(locationQuery)})`
-    );
+    text += `\n\n**Map:** [${locationQuery.replace(/[[\]]/g, '')}](${googleMapsUrl(locationQuery)})`;
   }
   if (isRideDestination && !/comments\/135iktv/i.test(text)) {
-    text = insertBeforeDisclaimer(
-      text,
-      `**More routes:** see the community list [Motorcycling routes around Pune](${ROUTES_POST_URL}).`
-    );
+    text += `\n\n**More routes:** see the community list [Motorcycling routes around Pune](${ROUTES_POST_URL}).`;
   }
-  if (!hasDisclaimer(text)) {
-    text += `\n\n---\n\n${AI_DISCLAIMER}`;
-  }
-  return text;
+  return `${text}\n\n---\n\n${AI_DISCLAIMER}`;
 }
 
 function clip(text: string, max: number): string {
